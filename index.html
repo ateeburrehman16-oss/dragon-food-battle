@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Nightloop Studios - Dragon Battle</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030712;
+      font-family: 'Rajdhani', sans-serif;
+    }
+    .font-orbitron {
+      font-family: 'Orbitron', monospace;
+    }
+    .glass-hud {
+      background: rgba(8, 14, 26, 0.42);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 243, 255, 0.22);
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5), inset 0 0 14px rgba(0, 243, 255, 0.08);
+    }
+    .glass-btn {
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: all 0.2s ease;
+    }
+    .glass-btn:hover {
+      background: rgba(0, 243, 255, 0.22);
+      border-color: rgba(0, 243, 255, 0.55);
+      box-shadow: 0 0 15px rgba(0, 243, 255, 0.35);
+    }
+    .modal-glow-border {
+      position: relative;
+    }
+    .modal-glow-border::before {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: 1.6rem;
+      background: linear-gradient(135deg, rgba(0, 243, 255, 0.4), rgba(255, 0, 127, 0.4), rgba(255, 184, 0, 0.3));
+      z-index: -1;
+      filter: blur(8px);
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen bg-black text-slate-100 overflow-hidden">
+
+  <!-- Main Game Canvas -->
+  <canvas id="gameCanvas" class="absolute inset-0 block w-full h-full cursor-crosshair"></canvas>
+
+  <!-- TOP HUD: Branding & Player Info -->
+  <header class="absolute top-4 left-4 z-20 flex flex-col gap-2 pointer-events-none">
+    <div class="glass-hud rounded-2xl px-5 py-2.5 flex items-center gap-3.5 pointer-events-auto">
+      <div class="w-2.5 h-6 rounded-full bg-gradient-to-b from-cyan-400 to-pink-500 shadow-[0_0_12px_rgba(0,243,255,0.8)]"></div>
+      <div>
+        <p class="text-[10px] tracking-[0.25em] text-pink-400 font-bold uppercase font-orbitron leading-none">Nightloop Studios</p>
+        <h1 class="text-xl md:text-2xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-pink-400 font-orbitron drop-shadow-[0_0_10px_rgba(0,243,255,0.5)]">
+          DRAGON BATTLE
+        </h1>
+      </div>
+      <div class="h-6 w-[1px] bg-white/10 mx-1"></div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs text-slate-400 uppercase font-semibold">Hero:</span>
+        <span id="hudPlayerName" class="text-xs font-bold text-cyan-300 bg-cyan-950/40 px-2.5 py-1 rounded-md border border-cyan-500/30 font-orbitron">Nightloop-Dragon</span>
+      </div>
+    </div>
+
+    <!-- Live Stats Bar -->
+    <div class="glass-hud rounded-xl px-5 py-2 flex items-center gap-6 pointer-events-auto">
+      <div>
+        <span class="block text-[10px] uppercase font-bold text-slate-400 tracking-wider">Dragon Length</span>
+        <span id="scoreLength" class="text-xl font-black text-cyan-400 font-orbitron drop-shadow-[0_0_8px_rgba(0,243,255,0.6)]">16</span>
+      </div>
+      <div class="h-6 w-[1px] bg-white/10"></div>
+      <div>
+        <span class="block text-[10px] uppercase font-bold text-slate-400 tracking-wider">Fruits Eaten</span>
+        <span id="fruitsEaten" class="text-xl font-black text-pink-400 font-orbitron drop-shadow-[0_0_8px_rgba(255,0,127,0.6)]">0</span>
+      </div>
+      <div class="h-6 w-[1px] bg-white/10"></div>
+      <div class="flex-1 min-w-[90px]">
+        <div class="flex justify-between items-center text-[10px] uppercase font-bold text-slate-400 mb-1">
+          <span>Dragon Boost</span>
+          <span id="boostText" class="text-amber-400 font-orbitron">100%</span>
+        </div>
+        <div class="w-full bg-slate-900/80 rounded-full h-2 overflow-hidden border border-white/10">
+          <div id="boostBar" class="h-full bg-gradient-to-r from-amber-500 to-orange-400 w-full transition-all duration-75 shadow-[0_0_8px_rgba(251,191,36,0.8)]"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- TOP-RIGHT HUD: Leaderboard & Controls -->
+  <aside class="absolute top-4 right-4 z-20 flex flex-col items-end gap-3 pointer-events-none">
+    <!-- Top Action Buttons -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <!-- Pause Button -->
+      <button id="pauseBtn" class="glass-btn rounded-xl px-3.5 py-2.5 flex items-center gap-2 text-cyan-300 text-xs font-orbitron font-bold">
+        <svg id="pauseIcon" class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        <span id="pauseBtnText">PAUSE (P)</span>
+      </button>
+
+      <!-- Mute Toggle Button -->
+      <button id="muteBtn" class="glass-btn rounded-xl p-2.5 text-cyan-300" title="Toggle Sound (M)">
+        <svg id="soundOnIcon" class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+        <svg id="soundOffIcon" class="w-5 h-5 fill-current text-rose-400 hidden" viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27l4.73 4.73H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+      </button>
+    </div>
+
+    <!-- Transparent Leaderboard (Top 10 + Pinned Player) -->
+    <div class="glass-hud rounded-2xl p-4 w-72 pointer-events-auto">
+      <div class="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
+        <div class="flex items-center gap-2">
+          <span class="text-amber-400 text-sm">🏆</span>
+          <h2 class="text-xs font-black tracking-wider text-amber-300 font-orbitron uppercase">Leaderboard</h2>
+        </div>
+        <span class="text-[10px] font-bold text-slate-400 font-orbitron">25 DRAGONS</span>
+      </div>
+      <div id="leaderboardList" class="flex flex-col gap-1 text-xs">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </aside>
+
+  <!-- BOTTOM-RIGHT HUD: Transparent Radar Mini-Map -->
+  <div class="absolute bottom-4 right-4 z-20 pointer-events-none">
+    <div class="glass-hud rounded-2xl p-2.5 pointer-events-auto flex flex-col items-center">
+      <div class="flex items-center justify-between w-full px-1 pb-1">
+        <span class="text-[9px] font-orbitron font-bold text-cyan-300 uppercase tracking-widest">Arena Radar</span>
+        <span class="text-[9px] text-emerald-400 font-semibold flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Live
+        </span>
+      </div>
+      <canvas id="radarCanvas" width="140" height="140" class="rounded-xl border border-white/10"></canvas>
+    </div>
+  </div>
+
+  <!-- BOTTOM-LEFT HUD: Quick Guide -->
+  <div class="absolute bottom-4 left-4 z-20 pointer-events-none hidden md:block">
+    <div class="glass-hud rounded-xl px-3.5 py-2 text-[11px] text-slate-300 flex items-center gap-3">
+      <span><strong class="text-cyan-300">Mouse:</strong> Steer Dragon</span>
+      <span class="text-white/20">|</span>
+      <span><strong class="text-amber-300">Space / Left Click:</strong> Speed Boost</span>
+      <span class="text-white/20">|</span>
+      <span><strong class="text-pink-300">P / Esc:</strong> Pause</span>
+    </div>
+  </div>
+
+  <!-- PAUSE MENU MODAL -->
+  <div id="pauseModal" class="absolute inset-0 z-40 bg-black/75 backdrop-blur-md flex items-center justify-center hidden">
+    <div class="glass-hud modal-glow-border rounded-3xl p-8 max-w-sm w-full mx-4 text-center">
+      <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_20px_rgba(0,243,255,0.3)]">
+        <svg class="w-7 h-7 text-cyan-300 fill-current" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+      </div>
+      <h2 class="text-2xl font-black font-orbitron text-white tracking-widest mb-1">BATTLE PAUSED</h2>
+      <p class="text-sm text-slate-400 mb-6">Arena time frozen. Catch your breath or adjust your focus.</p>
+      <div class="flex flex-col gap-3">
+        <button id="resumeModalBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-black font-black font-orbitron tracking-wider text-sm shadow-[0_0_20px_rgba(0,243,255,0.4)] transition-all">
+          RESUME BATTLE
+        </button>
+        <button id="restartModalBtn" class="w-full py-3 rounded-xl glass-btn text-rose-300 font-bold font-orbitron tracking-wider text-sm hover:text-white">
+          RESTART MATCH
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER / REVIVE MODAL -->
+  <div id="gameOverModal" class="absolute inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center hidden">
+    <div class="glass-hud modal-glow-border rounded-3xl p-7 max-w-md w-full mx-4 text-center">
+      <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center shadow-[0_0_25px_rgba(244,63,94,0.3)]">
+        <svg class="w-8 h-8 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+        </svg>
+      </div>
+      <h2 class="text-3xl font-black font-orbitron text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-pink-400 to-amber-300 tracking-wider">
+        DRAGON FALLEN
+      </h2>
+      <p id="deathCause" class="text-sm text-slate-300 mt-1 mb-5">Collided with an opponent dragon's impenetrable scales.</p>
+
+      <!-- Player Name Customization Box -->
+      <div class="bg-slate-900/60 border border-white/10 rounded-2xl p-4 mb-5 text-left">
+        <label for="playerNameInput" class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 font-orbitron">
+          Player Dragon Name
+        </label>
+        <div class="flex items-center gap-2">
+          <input id="playerNameInput" type="text" maxlength="15" placeholder="Enter dragon moniker..."
+            class="flex-1 bg-black/50 border border-cyan-500/30 rounded-xl px-3.5 py-2 text-sm text-cyan-300 font-orbitron focus:outline-none focus:border-cyan-400 transition-colors">
+          <button id="saveNameBtn" class="glass-btn px-3 py-2 rounded-xl text-xs font-bold text-cyan-300 hover:text-white font-orbitron">
+            Save
+          </button>
+        </div>
+        <p id="nameSaveAlert" class="text-[10px] text-emerald-400 mt-1.5 font-semibold hidden">Moniker saved successfully!</p>
+      </div>
+
+      <!-- Match Metrics -->
+      <div class="grid grid-cols-3 gap-3 mb-6">
+        <div class="bg-slate-900/50 border border-white/10 rounded-xl p-2.5">
+          <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Length</span>
+          <span id="finalLength" class="text-xl font-bold font-orbitron text-cyan-400">16</span>
+        </div>
+        <div class="bg-slate-900/50 border border-white/10 rounded-xl p-2.5">
+          <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Fruits</span>
+          <span id="finalFruits" class="text-xl font-bold font-orbitron text-pink-400">0</span>
+        </div>
+        <div class="bg-slate-900/50 border border-white/10 rounded-xl p-2.5">
+          <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Best Rank</span>
+          <span id="finalRank" class="text-xl font-bold font-orbitron text-amber-400">#25</span>
+        </div>
+      </div>
+
+      <!-- Revive / Restart Button -->
+      <button id="reviveBtn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-400 via-pink-500 to-amber-400 hover:opacity-95 text-black font-black font-orbitron tracking-widest text-sm shadow-[0_0_25px_rgba(0,243,255,0.4)] transition-transform active:scale-[0.98]">
+        REVIVE DRAGON (ENTER)
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       NIGHTLOOP STUDIOS: DRAGON BATTLE
+       Full Web Canvas Game Engine
+       ===================================================================== */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const radarCanvas = document.getElementById('radarCanvas');
+    const radarCtx = radarCanvas.getContext('2d');
+
+    // UI Hooks
+    const hudPlayerName = document.getElementById('hudPlayerName');
+    const scoreLength = document.getElementById('scoreLength');
+    const fruitsEatenEl = document.getElementById('fruitsEaten');
+    const boostBar = document.getElementById('boostBar');
+    const boostText = document.getElementById('boostText');
+    const leaderboardList = document.getElementById('leaderboardList');
+    const gameOverModal = document.getElementById('gameOverModal');
+    const deathCause = document.getElementById('deathCause');
+    const finalLength = document.getElementById('finalLength');
+    const finalFruits = document.getElementById('finalFruits');
+    const finalRank = document.getElementById('finalRank');
+    const reviveBtn = document.getElementById('reviveBtn');
+    const playerNameInput = document.getElementById('playerNameInput');
+    const saveNameBtn = document.getElementById('saveNameBtn');
+    const nameSaveAlert = document.getElementById('nameSaveAlert');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const pauseBtnText = document.getElementById('pauseBtnText');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const pauseModal = document.getElementById('pauseModal');
+    const resumeModalBtn = document.getElementById('resumeModalBtn');
+    const restartModalBtn = document.getElementById('restartModalBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const soundOnIcon = document.getElementById('soundOnIcon');
+    const soundOffIcon = document.getElementById('soundOffIcon');
+
+    // Canvas Sizing
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    });
+
+    // Game Constants
+    const WORLD_SIZE = 5400;
+    const GRID_SIZE = 120;
+    const TOTAL_DRAGONS = 25; // Player + 24 AI dragons
+    const TOTAL_FRUITS = 480;
+    const BASE_LENGTH = 16;
+    const SEGMENT_SPACING = 14;
+
+    // Audio Engine
+    let audioCtx = null;
+    let isMuted = localStorage.getItem('nightloop_dragon_muted') === 'true';
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function updateMuteIcons() {
+      if (isMuted) {
+        soundOnIcon.classList.add('hidden');
+        soundOffIcon.classList.remove('hidden');
+      } else {
+        soundOnIcon.classList.remove('hidden');
+        soundOffIcon.classList.add('hidden');
+      }
+    }
+    updateMuteIcons();
+
+    muteBtn.addEventListener('click', () => {
+      initAudio();
+      isMuted = !isMuted;
+      localStorage.setItem('nightloop_dragon_muted', isMuted);
+      updateMuteIcons();
+    });
+
+    function playSound(type) {
+      if (isMuted || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        if (type === 'eat') {
+          // Dragon fruit bite crunch
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc1.type = 'sine';
+          osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(360, now);
+          osc1.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+          osc2.frequency.setValueAtTime(220, now);
+          osc2.frequency.exponentialRampToValueAtTime(440, now + 0.08);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc1.connect(gain);
+          osc2.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + 0.09);
+          osc2.stop(now + 0.09);
+        } else if (type === 'eat_gold') {
+          // Rare Golden Dragon Fruit chime
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(587, now);
+          osc.frequency.setValueAtTime(880, now + 0.08);
+          osc.frequency.setValueAtTime(1174, now + 0.16);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        } else if (type === 'kill') {
+          // Deep Sub Boom + Shatter
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(28, now + 0.45);
+          gain.gain.setValueAtTime(0.35, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        }
+      } catch (e) {}
+    }
+
+    // Dragon Palettes
+    const PALETTES = [
+      { name: "Cyan Wraith", head: "#00f3ff", body: "#0284c7", glow: "rgba(0, 243, 255, 0.75)", horns: "#38bdf8", eye: "#ffffff" },
+      { name: "Crimson Blaze", head: "#ff0055", body: "#be123c", glow: "rgba(255, 0, 85, 0.75)", horns: "#fb7185", eye: "#fef08a" },
+      { name: "Venom Hydra", head: "#10b981", body: "#047857", glow: "rgba(16, 185, 129, 0.75)", horns: "#6ee7b7", eye: "#ffffff" },
+      { name: "Solar Drake", head: "#f59e0b", body: "#b45309", glow: "rgba(245, 158, 11, 0.75)", horns: "#fcd34d", eye: "#ffffff" },
+      { name: "Nether Phantom", head: "#a855f7", body: "#6b21a8", glow: "rgba(168, 85, 247, 0.75)", horns: "#d8b4fe", eye: "#fbcfe8" }
+    ];
+
+    const BOT_NAMES = [
+      "Pyromancer", "Drake-99", "VoidStalker", "CyanSpecter", "SolarFang",
+      "NeonHydra", "Draco-X", "Obsidian-King", "VenomWing", "FrostBite",
+      "StormRage", "AbyssalWyrm", "ShadowClaw", "InfernoBeast", "TitanScale",
+      "ThunderDrake", "ApexRogue", "GlitchTail", "NovaSerpent", "PlasmaFang",
+      "PhantomDragon", "GhostDrake", "ChaosHydra", "Nightloop-Bot"
+    ];
+
+    // Player Moniker Setup
+    let savedMoniker = localStorage.getItem('nightloop_dragon_player_name') || 'Nightloop-Dragon';
+    hudPlayerName.textContent = savedMoniker;
+    playerNameInput.value = savedMoniker;
+
+    function savePlayerMoniker(newName) {
+      if (!newName || !newName.trim()) return;
+      savedMoniker = newName.trim().substring(0, 15);
+      localStorage.setItem('nightloop_dragon_player_name', savedMoniker);
+      hudPlayerName.textContent = savedMoniker;
+      playerNameInput.value = savedMoniker;
+      if (playerDragon) playerDragon.name = savedMoniker;
+      nameSaveAlert.classList.remove('hidden');
+      setTimeout(() => nameSaveAlert.classList.add('hidden'), 2500);
+    }
+
+    saveNameBtn.addEventListener('click', () => savePlayerMoniker(playerNameInput.value));
+    playerNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        savePlayerMoniker(playerNameInput.value);
+        if (!playerDragon.isAlive) resetPlayer();
+      }
+    });
+
+    // Game State Variables
+    let isPaused = false;
+    let mouseX = width / 2;
+    let mouseY = height / 2;
+    let isBoostingInput = false;
+    let fruitsEatenCount = 0;
+    let cameraX = 0;
+    let cameraY = 0;
+    let bestRankAchieved = TOTAL_DRAGONS;
+
+    // Controls & Listeners
+    window.addEventListener('mousemove', (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      initAudio();
+      if (e.button === 0) isBoostingInput = true;
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) isBoostingInput = false;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      initAudio();
+      if (e.code === 'Space') {
+        isBoostingInput = true;
+      } else if (e.code === 'KeyP' || e.code === 'Escape') {
+        togglePause();
+      } else if (e.code === 'Enter' && !playerDragon.isAlive) {
+        resetPlayer();
+      } else if (e.code === 'KeyM') {
+        isMuted = !isMuted;
+        localStorage.setItem('nightloop_dragon_muted', isMuted);
+        updateMuteIcons();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') isBoostingInput = false;
+    });
+
+    // Pause Controller
+    function togglePause() {
+      if (!playerDragon.isAlive) return;
+      isPaused = !isPaused;
+      if (isPaused) {
+        pauseModal.classList.remove('hidden');
+        pauseBtnText.textContent = "RESUME (P)";
+      } else {
+        pauseModal.classList.add('hidden');
+        pauseBtnText.textContent = "PAUSE (P)";
+      }
+    }
+
+    pauseBtn.addEventListener('click', togglePause);
+    resumeModalBtn.addEventListener('click', () => {
+      isPaused = false;
+      pauseModal.classList.add('hidden');
+      pauseBtnText.textContent = "PAUSE (P)";
+    });
+    restartModalBtn.addEventListener('click', () => {
+      isPaused = false;
+      pauseModal.classList.add('hidden');
+      pauseBtnText.textContent = "PAUSE (P)";
+      resetPlayer();
+    });
+
+    // Dragon Entity Class
+    class Dragon {
+      constructor(x, y, name, palette, isPlayer = false) {
+        this.isPlayer = isPlayer;
+        this.name = name;
+        this.palette = palette;
+        this.x = x;
+        this.y = y;
+        this.angle = Math.random() * Math.PI * 2;
+        this.targetAngle = this.angle;
+        this.length = BASE_LENGTH;
+        this.fruitsCount = 0;
+        this.isAlive = true;
+        this.isBoosting = false;
+        this.boostFuel = 100;
+        this.history = [];
+        this.wingPhase = Math.random() * Math.PI;
+
+        for (let i = 0; i < this.length * SEGMENT_SPACING; i++) {
+          this.history.push({ x: this.x, y: this.y, angle: this.angle });
+        }
+      }
+
+      update() {
+        if (!this.isAlive) return;
+
+        // Dynamic agile speed calculation: minimal speed dropoff even as length scales high
+        const baseSpeed = Math.max(3.8, 5.0 - (this.length - BASE_LENGTH) * 0.0018);
+        const boostSpeed = baseSpeed * 1.75;
+        let speed = baseSpeed;
+
+        if (this.isBoosting && this.boostFuel > 4) {
+          speed = boostSpeed;
+          this.boostFuel = Math.max(0, this.boostFuel - 0.42);
+          // Drop minor ember fruit when boosting for high dragon lengths
+          if (Math.random() < 0.12 && this.length > BASE_LENGTH + 12) {
+            this.length = Math.max(BASE_LENGTH + 1, this.length - 0.04);
+          }
+        } else {
+          this.isBoosting = false;
+          this.boostFuel = Math.min(100, this.boostFuel + 0.18);
+        }
+
+        // Steer Angle Calculation
+        let angleDiff = this.targetAngle - this.angle;
+        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+        const turnSpeed = 0.095;
+        this.angle += Math.sign(angleDiff) * Math.min(Math.abs(angleDiff), turnSpeed);
+
+        // Move Head
+        this.x += Math.cos(this.angle) * speed;
+        this.y += Math.sin(this.angle) * speed;
+
+        // Arena Boundaries
+        const margin = 40;
+        if (this.x < margin) { this.x = margin; this.angle = Math.PI - this.angle; }
+        if (this.x > WORLD_SIZE - margin) { this.x = WORLD_SIZE - margin; this.angle = Math.PI - this.angle; }
+        if (this.y < margin) { this.y = margin; this.angle = -this.angle; }
+        if (this.y > WORLD_SIZE - margin) { this.y = WORLD_SIZE - margin; this.angle = -this.angle; }
+
+        // Unshift head history
+        this.history.unshift({ x: this.x, y: this.y, angle: this.angle });
+        const maxHistory = Math.floor(this.length * SEGMENT_SPACING) + 20;
+        if (this.history.length > maxHistory) this.history.length = maxHistory;
+
+        this.wingPhase += 0.22 + (this.isBoosting ? 0.25 : 0);
+      }
+
+      draw() {
+        if (!this.isAlive) return;
+
+        const baseRadius = 15;
+        const totalSegments = Math.floor(this.length);
+
+        // Render Tail and Segments in reverse
+        for (let i = totalSegments; i >= 1; i--) {
+          const idx = i * SEGMENT_SPACING;
+          if (idx >= this.history.length) continue;
+          const pos = this.history[idx];
+
+          const t = i / totalSegments;
+          const segRadius = Math.max(5, baseRadius * (1 - t * 0.48));
+
+          ctx.save();
+          ctx.translate(pos.x - cameraX, pos.y - cameraY);
+          ctx.rotate(pos.angle);
+
+          // Neon Scale Glow
+          ctx.beginPath();
+          ctx.arc(0, 0, segRadius, 0, Math.PI * 2);
+          ctx.fillStyle = this.palette.body;
+          ctx.shadowColor = this.palette.glow;
+          ctx.shadowBlur = (i % 3 === 0) ? 12 : 4;
+          ctx.fill();
+
+          // Spikes along dorsal spine
+          if (i % 2 === 0) {
+            ctx.beginPath();
+            ctx.moveTo(0, -segRadius - 1);
+            ctx.lineTo(-segRadius * 0.5, 0);
+            ctx.lineTo(segRadius * 0.5, 0);
+            ctx.closePath();
+            ctx.fillStyle = this.palette.horns;
+            ctx.fill();
+          }
+
+          // Barbed Dragon Tail
+          if (i === totalSegments) {
+            ctx.beginPath();
+            ctx.moveTo(-segRadius * 2.2, 0);
+            ctx.lineTo(-segRadius * 0.5, -segRadius * 1.4);
+            ctx.lineTo(0, 0);
+            ctx.lineTo(-segRadius * 0.5, segRadius * 1.4);
+            ctx.closePath();
+            ctx.fillStyle = this.palette.horns;
+            ctx.shadowColor = this.palette.glow;
+            ctx.shadowBlur = 15;
+            ctx.fill();
+          }
+
+          ctx.restore();
+        }
+
+        // Render Dragon Head
+        ctx.save();
+        ctx.translate(this.x - cameraX, this.y - cameraY);
+        ctx.rotate(this.angle);
+
+        // Boost Fire Trail from Mouth
+        if (this.isBoosting) {
+          ctx.beginPath();
+          ctx.moveTo(baseRadius * 1.2, -4);
+          ctx.lineTo(baseRadius * 2.4 + Math.random() * 8, 0);
+          ctx.lineTo(baseRadius * 1.2, 4);
+          ctx.closePath();
+          ctx.fillStyle = "#fbbf24";
+          ctx.shadowColor = "#f59e0b";
+          ctx.shadowBlur = 18;
+          ctx.fill();
+        }
+
+        // Flapping Dragon Wings (Segments 2-3)
+        const wingSpan = 28 * Math.sin(this.wingPhase);
+        ctx.beginPath();
+        ctx.moveTo(-4, -baseRadius * 0.6);
+        ctx.quadraticCurveTo(-14, -baseRadius * 1.8 - Math.abs(wingSpan), -32, -baseRadius * 1.2);
+        ctx.lineTo(-12, -baseRadius * 0.3);
+        ctx.closePath();
+        ctx.fillStyle = this.palette.head;
+        ctx.shadowColor = this.palette.glow;
+        ctx.shadowBlur = 12;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(-4, baseRadius * 0.6);
+        ctx.quadraticCurveTo(-14, baseRadius * 1.8 + Math.abs(wingSpan), -32, baseRadius * 1.2);
+        ctx.lineTo(-12, baseRadius * 0.3);
+        ctx.closePath();
+        ctx.fillStyle = this.palette.head;
+        ctx.shadowColor = this.palette.glow;
+        ctx.shadowBlur = 12;
+        ctx.fill();
+
+        // Dual Curved Dragon Horns
+        ctx.beginPath();
+        ctx.moveTo(-2, -baseRadius * 0.7);
+        ctx.quadraticCurveTo(-18, -baseRadius * 1.6, -26, -baseRadius * 1.9);
+        ctx.quadraticCurveTo(-12, -baseRadius * 1.1, -4, -baseRadius * 0.3);
+        ctx.closePath();
+        ctx.fillStyle = this.palette.horns;
+        ctx.shadowColor = this.palette.glow;
+        ctx.shadowBlur = 14;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(-2, baseRadius * 0.7);
+        ctx.quadraticCurveTo(-18, baseRadius * 1.6, -26, baseRadius * 1.9);
+        ctx.quadraticCurveTo(-12, baseRadius * 1.1, -4, baseRadius * 0.3);
+        ctx.closePath();
+        ctx.fillStyle = this.palette.horns;
+        ctx.shadowColor = this.palette.glow;
+        ctx.shadowBlur = 14;
+        ctx.fill();
+
+        // Main Dragon Head Crown
+        ctx.beginPath();
+        ctx.ellipse(0, 0, baseRadius * 1.45, baseRadius * 1.05, 0, 0, Math.PI * 2);
+        ctx.fillStyle = this.palette.head;
+        ctx.shadowColor = this.palette.glow;
+        ctx.shadowBlur = 18;
+        ctx.fill();
+
+        // Snout Tip
+        ctx.beginPath();
+        ctx.arc(baseRadius * 0.9, 0, baseRadius * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = this.palette.horns;
+        ctx.fill();
+
+        // Slanted Fierce Dragon Eyes
+        ctx.beginPath();
+        ctx.ellipse(baseRadius * 0.35, -baseRadius * 0.55, baseRadius * 0.38, baseRadius * 0.18, 0.4, 0, Math.PI * 2);
+        ctx.fillStyle = this.palette.eye;
+        ctx.shadowColor = "#ffffff";
+        ctx.shadowBlur = 10;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.ellipse(baseRadius * 0.35, baseRadius * 0.55, baseRadius * 0.38, baseRadius * 0.18, -0.4, 0, Math.PI * 2);
+        ctx.fillStyle = this.palette.eye;
+        ctx.shadowColor = "#ffffff";
+        ctx.shadowBlur = 10;
+        ctx.fill();
+
+        // Vertical Slit Pupils
+        ctx.fillStyle = "#030712";
+        ctx.fillRect(baseRadius * 0.35, -baseRadius * 0.65, 2, baseRadius * 0.3);
+        ctx.fillRect(baseRadius * 0.35, baseRadius * 0.45, 2, baseRadius * 0.3);
+
+        ctx.restore();
+
+        // Floating Name Tag
+        ctx.save();
+        ctx.font = "bold 11px Rajdhani";
+        ctx.textAlign = "center";
+        ctx.fillStyle = this.isPlayer ? "#67e8f9" : "#cbd5e1";
+        ctx.shadowColor = "rgba(0,0,0,0.8)";
+        ctx.shadowBlur = 4;
+        ctx.fillText(this.name, this.x - cameraX, this.y - cameraY - baseRadius - 16);
+        ctx.restore();
+      }
+    }
+
+    // Dragon Fruit Entity
+    class DragonFruit {
+      constructor(x, y, isGolden = false) {
+        this.x = x || Math.random() * (WORLD_SIZE - 200) + 100;
+        this.y = y || Math.random() * (WORLD_SIZE - 200) + 100;
+        this.isGolden = isGolden || Math.random() < 0.08;
+        this.radius = this.isGolden ? 12 : 8;
+        this.pulse = Math.random() * Math.PI;
+      }
+
+      draw() {
+        this.pulse += 0.05;
+        const scale = 1 + Math.sin(this.pulse) * 0.08;
+        const r = this.radius * scale;
+
+        ctx.save();
+        ctx.translate(this.x - cameraX, this.y - cameraY);
+
+        // Dragon Fruit Outer Glow
+        ctx.shadowBlur = this.isGolden ? 18 : 10;
+        ctx.shadowColor = this.isGolden ? "#fbbf24" : "#ec4899";
+
+        // Fruit Body
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = this.isGolden ? "#f59e0b" : "#db2777";
+        ctx.fill();
+
+        // Emerald/Gold Scaled Leaves
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.5);
+        ctx.lineTo(-r * 0.5, -r * 0.5);
+        ctx.lineTo(r * 0.5, -r * 0.5);
+        ctx.closePath();
+        ctx.fillStyle = this.isGolden ? "#fef08a" : "#10b981";
+        ctx.fill();
+
+        // Fruit Seeds
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-r * 0.3, -r * 0.2, 1.5, 1.5);
+        ctx.fillRect(r * 0.3, 0, 1.5, 1.5);
+        ctx.fillRect(0, r * 0.3, 1.5, 1.5);
+
+        ctx.restore();
+      }
+    }
+
+    // Floating Score Animation
+    const floatingTexts = [];
+    function spawnScoreText(x, y, text, color) {
+      floatingTexts.push({ x, y, text, color, alpha: 1.0, dy: -1.2 });
+    }
+
+    // World Entities
+    let playerDragon = null;
+    let botDragons = [];
+    let dragonFruits = [];
+
+    function initGame() {
+      // Create Player
+      playerDragon = new Dragon(
+        WORLD_SIZE / 2,
+        WORLD_SIZE / 2,
+        savedMoniker,
+        PALETTES[0],
+        true
+      );
+
+      // Create 24 Rival AI Dragons
+      botDragons = [];
+      for (let i = 0; i < TOTAL_DRAGONS - 1; i++) {
+        const pal = PALETTES[(i + 1) % PALETTES.length];
+        const botName = BOT_NAMES[i % BOT_NAMES.length];
+        const bx = Math.random() * (WORLD_SIZE - 400) + 200;
+        const by = Math.random() * (WORLD_SIZE - 400) + 200;
+        const bot = new Dragon(bx, by, botName, pal, false);
+        bot.length = BASE_LENGTH + Math.floor(Math.random() * 24);
+        botDragons.push(bot);
+      }
+
+      // Populate Dragon Fruits
+      dragonFruits = [];
+      for (let i = 0; i < TOTAL_FRUITS; i++) {
+        dragonFruits.push(new DragonFruit());
+      }
+    }
+
+    function resetPlayer() {
+      gameOverModal.classList.add('hidden');
+      fruitsEatenCount = 0;
+      playerDragon = new Dragon(
+        WORLD_SIZE / 2 + (Math.random() * 600 - 300),
+        WORLD_SIZE / 2 + (Math.random() * 600 - 300),
+        savedMoniker,
+        PALETTES[0],
+        true
+      );
+      hudPlayerName.textContent = savedMoniker;
+    }
+    reviveBtn.addEventListener('click', resetPlayer);
+
+    // AI Tactical Logic
+    function updateBotAI(bot) {
+      if (!bot.isAlive) return;
+
+      // Find nearest dragon fruit
+      let closestFruit = null;
+      let minFruitDist = 450;
+      for (let i = 0; i < dragonFruits.length; i += 4) {
+        const f = dragonFruits[i];
+        const d = Math.hypot(f.x - bot.x, f.y - bot.y);
+        if (d < minFruitDist) {
+          minFruitDist = d;
+          closestFruit = f;
+        }
+      }
+
+      // Evade collisions with player and other bots
+      let threatAngle = null;
+      const allDragons = [playerDragon, ...botDragons];
+      for (const other of allDragons) {
+        if (!other.isAlive || other === bot) continue;
+        const dHead = Math.hypot(other.x - bot.x, other.y - bot.y);
+        if (dHead < 120) {
+          threatAngle = Math.atan2(bot.y - other.y, bot.x - other.x);
+          break;
+        }
+      }
+
+      if (threatAngle !== null) {
+        bot.targetAngle = threatAngle;
+        bot.isBoosting = bot.boostFuel > 30;
+      } else if (closestFruit) {
+        bot.targetAngle = Math.atan2(closestFruit.y - bot.y, closestFruit.x - bot.x);
+        bot.isBoosting = minFruitDist > 200 && Math.random() < 0.05 && bot.boostFuel > 40;
+      } else if (Math.random() < 0.02) {
+        bot.targetAngle += (Math.random() - 0.5) * 1.5;
+      }
+    }
+
+    // Dragon Defeat Burst
+    function killDragon(victim, killerName) {
+      victim.isAlive = false;
+      playSound('kill');
+
+      // Explode into Dragon Fruits
+      const segments = Math.floor(victim.length);
+      for (let i = 0; i < segments; i += 2) {
+        const idx = i * SEGMENT_SPACING;
+        if (idx < victim.history.length) {
+          const pt = victim.history[idx];
+          dragonFruits.push(new DragonFruit(pt.x + (Math.random() * 16 - 8), pt.y + (Math.random() * 16 - 8), true));
+        }
+      }
+
+      if (victim.isPlayer) {
+        deathCause.textContent = `You collided with ${killerName}'s impenetrable dragon scales.`;
+        finalLength.textContent = Math.floor(victim.length);
+        finalFruits.textContent = fruitsEatenCount;
+        finalRank.textContent = `#${bestRankAchieved}`;
+        gameOverModal.classList.remove('hidden');
+      } else {
+        // Respawn AI dragon to maintain 25 active dragons
+        setTimeout(() => {
+          const pal = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+          const newBot = new Dragon(
+            Math.random() * (WORLD_SIZE - 400) + 200,
+            Math.random() * (WORLD_SIZE - 400) + 200,
+            victim.name,
+            pal,
+            false
+          );
+          newBot.length = BASE_LENGTH + Math.floor(Math.random() * 15);
+          const idx = botDragons.indexOf(victim);
+          if (idx !== -1) botDragons[idx] = newBot;
+        }, 3000);
+      }
+    }
+
+    // Main Game Loop
+    function gameLoop() {
+      requestAnimationFrame(gameLoop);
+
+      if (isPaused) {
+        renderScene();
+        return;
+      }
+
+      // Update Player
+      if (playerDragon.isAlive) {
+        const targetWorldX = cameraX + mouseX;
+        const targetWorldY = cameraY + mouseY;
+        playerDragon.targetAngle = Math.atan2(targetWorldY - playerDragon.y, targetWorldX - playerDragon.x);
+        playerDragon.isBoosting = isBoostingInput;
+        playerDragon.update();
+
+        // Smooth Camera Follow
+        cameraX += (playerDragon.x - width / 2 - cameraX) * 0.1;
+        cameraY += (playerDragon.y - height / 2 - cameraY) * 0.1;
+
+        // HUD Updates
+        scoreLength.textContent = Math.floor(playerDragon.length);
+        fruitsEatenEl.textContent = fruitsEatenCount;
+        boostBar.style.width = `${Math.floor(playerDragon.boostFuel)}%`;
+        boostText.textContent = `${Math.floor(playerDragon.boostFuel)}%`;
+      }
+
+      // Update Bots
+      botDragons.forEach(bot => {
+        if (bot.isAlive) {
+          updateBotAI(bot);
+          bot.update();
+        }
+      });
+
+      // Dragon Fruit Collision Check
+      const allDragons = [playerDragon, ...botDragons];
+      for (const dragon of allDragons) {
+        if (!dragon.isAlive) continue;
+
+        for (let i = dragonFruits.length - 1; i >= 0; i--) {
+          const fruit = dragonFruits[i];
+          const dist = Math.hypot(dragon.x - fruit.x, dragon.y - fruit.y);
+          if (dist < 24) {
+            // Eat Fruit: Calibrated proportional growth
+            if (fruit.isGolden) {
+              dragon.length += 3;
+              if (dragon.isPlayer) {
+                fruitsEatenCount += 3;
+                playSound('eat_gold');
+                spawnScoreText(fruit.x, fruit.y, "+3 GOLDEN FRUIT", "#f59e0b");
+              }
+            } else {
+              dragon.length += 1;
+              if (dragon.isPlayer) {
+                fruitsEatenCount += 1;
+                playSound('eat');
+                spawnScoreText(fruit.x, fruit.y, "+1 FRUIT", "#ec4899");
+              }
+            }
+            dragonFruits.splice(i, 1);
+            // Replenish fruit elsewhere
+            dragonFruits.push(new DragonFruit());
+          }
+        }
+      }
+
+      // Body Collision Checks
+      for (const attacker of allDragons) {
+        if (!attacker.isAlive) continue;
+
+        for (const target of allDragons) {
+          if (!target.isAlive || attacker === target) continue;
+
+          const totalSegments = Math.floor(target.length);
+          for (let s = 2; s < totalSegments; s += 2) {
+            const histIdx = s * SEGMENT_SPACING;
+            if (histIdx >= target.history.length) break;
+            const pt = target.history[histIdx];
+
+            const colDist = Math.hypot(attacker.x - pt.x, attacker.y - pt.y);
+            if (colDist < 16) {
+              killDragon(attacker, target.name);
+              break;
+            }
+          }
+          if (!attacker.isAlive) break;
+        }
+      }
+
+      renderScene();
+      updateLeaderboard();
+      renderRadar();
+    }
+
+    // Render Viewport
+    function renderScene() {
+      ctx.clearRect(0, 0, width, height);
+
+      // Arena Grid
+      ctx.save();
+      ctx.strokeStyle = "rgba(0, 243, 255, 0.08)";
+      ctx.lineWidth = 1;
+
+      const startGridX = Math.floor(cameraX / GRID_SIZE) * GRID_SIZE - cameraX;
+      const startGridY = Math.floor(cameraY / GRID_SIZE) * GRID_SIZE - cameraY;
+
+      ctx.beginPath();
+      for (let x = startGridX; x < width; x += GRID_SIZE) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      }
+      for (let y = startGridY; y < height; y += GRID_SIZE) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      }
+      ctx.stroke();
+
+      // Outer Arena Boundary Border
+      ctx.strokeStyle = "rgba(255, 0, 127, 0.4)";
+      ctx.lineWidth = 4;
+      ctx.shadowColor = "#ff007f";
+      ctx.shadowBlur = 15;
+      ctx.strokeRect(-cameraX, -cameraY, WORLD_SIZE, WORLD_SIZE);
+      ctx.restore();
+
+      // Render Dragon Fruits
+      for (const fruit of dragonFruits) {
+        if (fruit.x >= cameraX - 50 && fruit.x <= cameraX + width + 50 &&
+            fruit.y >= cameraY - 50 && fruit.y <= cameraY + height + 50) {
+          fruit.draw();
+        }
+      }
+
+      // Render AI Dragons
+      botDragons.forEach(bot => bot.draw());
+
+      // Render Player Dragon
+      if (playerDragon.isAlive) playerDragon.draw();
+
+      // Render Floating Combat / Score Text
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.dy;
+        ft.alpha -= 0.02;
+        if (ft.alpha <= 0) {
+          floatingTexts.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.font = "bold 13px Orbitron";
+        ctx.textAlign = "center";
+        ctx.fillStyle = ft.color;
+        ctx.globalAlpha = ft.alpha;
+        ctx.shadowColor = ft.color;
+        ctx.shadowBlur = 8;
+        ctx.fillText(ft.text, ft.x - cameraX, ft.y - cameraY);
+        ctx.restore();
+      }
+    }
+
+    // Transparent Radar Mini-Map
+    function renderRadar() {
+      radarCtx.clearRect(0, 0, 140, 140);
+
+      // Sheer transparent radar backdrop
+      radarCtx.fillStyle = "rgba(8, 14, 26, 0.45)";
+      radarCtx.fillRect(0, 0, 140, 140);
+
+      // Arena Border
+      radarCtx.strokeStyle = "rgba(0, 243, 255, 0.35)";
+      radarCtx.lineWidth = 1;
+      radarCtx.strokeRect(1, 1, 138, 138);
+
+      const scale = 140 / WORLD_SIZE;
+
+      // Draw Bot Dots
+      radarCtx.fillStyle = "#ec4899";
+      botDragons.forEach(bot => {
+        if (bot.isAlive) {
+          radarCtx.fillRect(bot.x * scale, bot.y * scale, 2.5, 2.5);
+        }
+      });
+
+      // Draw Player Dot
+      if (playerDragon.isAlive) {
+        radarCtx.fillStyle = "#00f3ff";
+        radarCtx.shadowColor = "#00f3ff";
+        radarCtx.shadowBlur = 6;
+        radarCtx.beginPath();
+        radarCtx.arc(playerDragon.x * scale, playerDragon.y * scale, 3.5, 0, Math.PI * 2);
+        radarCtx.fill();
+      }
+    }
+
+    // Top 10 Leaderboard & Pinned Player Row
+    function updateLeaderboard() {
+      const allDragons = [playerDragon, ...botDragons];
+      allDragons.sort((a, b) => b.length - a.length);
+
+      const playerRank = allDragons.findIndex(d => d === playerDragon) + 1;
+      if (playerDragon.isAlive && playerRank < bestRankAchieved) {
+        bestRankAchieved = playerRank;
+      }
+
+      let html = '';
+      const topCount = Math.min(10, allDragons.length);
+
+      for (let i = 0; i < topCount; i++) {
+        const d = allDragons[i];
+        const isCurrentHero = (d === playerDragon);
+        const rankColor = i === 0 ? 'text-amber-400 font-bold' : i === 1 ? 'text-slate-300 font-bold' : i === 2 ? 'text-amber-600 font-bold' : 'text-slate-400';
+
+        html += `
+          <div class="flex items-center justify-between px-2 py-0.5 rounded ${isCurrentHero ? 'bg-cyan-950/40 border border-cyan-500/30' : ''}">
+            <div class="flex items-center gap-2 truncate">
+              <span class="w-4 ${rankColor} font-orbitron text-[10px]">${i + 1}.</span>
+              <span class="truncate ${isCurrentHero ? 'text-cyan-300 font-bold' : 'text-slate-200'}">${d.name}</span>
+            </div>
+            <span class="font-orbitron text-[11px] font-bold ${isCurrentHero ? 'text-cyan-400' : 'text-slate-400'}">${Math.floor(d.length)}</span>
+          </div>
+        `;
+      }
+
+      // If player is outside top 10, pin at bottom
+      if (playerRank > 10) {
+        html += `
+          <div class="text-center text-slate-500 text-[9px] py-0.5 tracking-widest">• • •</div>
+          <div class="flex items-center justify-between px-2 py-0.5 rounded bg-cyan-950/50 border border-cyan-400/50 shadow-[0_0_10px_rgba(0,243,255,0.2)]">
+            <div class="flex items-center gap-2 truncate">
+              <span class="w-4 text-cyan-300 font-orbitron text-[10px] font-bold">${playerRank}.</span>
+              <span class="truncate text-cyan-300 font-bold">${playerDragon.name}</span>
+            </div>
+            <span class="font-orbitron text-[11px] font-bold text-cyan-400">${Math.floor(playerDragon.length)}</span>
+          </div>
+        `;
+      }
+
+      leaderboardList.innerHTML = html;
+    }
+
+    // Start Engine
+    initGame();
+    gameLoop();
+  </script>
+</body>
+</html>
